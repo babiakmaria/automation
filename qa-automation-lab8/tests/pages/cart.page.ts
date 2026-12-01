@@ -17,6 +17,10 @@ export class CartPage {
     return this.items.filter({ hasText: name });
   }
 
+  async removeItem(name: string): Promise<void> {
+    await this.item(name).getByRole('button', { name: 'Remove' }).click();
+  }
+
   async checkout(): Promise<void> {
     await this.checkoutButton.click();
   }

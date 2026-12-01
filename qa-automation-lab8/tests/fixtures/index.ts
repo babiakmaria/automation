@@ -4,12 +4,16 @@ import { LoginPage } from '../pages/login.page';
 import { InventoryPage } from '../pages/inventory.page';
 import { CartPage } from '../pages/cart.page';
 import { CheckoutPage } from '../pages/checkout.page';
+import { CheckoutOverviewPage } from '../pages/checkout-overview.page';
+import { ProductDetailsPage } from '../pages/product-details.page';
 
 type Pages = {
   loginPage: LoginPage;
   inventoryPage: InventoryPage;
   cartPage: CartPage;
   checkoutPage: CheckoutPage;
+  overviewPage: CheckoutOverviewPage;
+  productDetailsPage: ProductDetailsPage;
   seedFaker: void;
 };
 
@@ -34,6 +38,12 @@ export const test = base.extend<Pages>({
   },
   checkoutPage: async ({ page }, use) => {
     await use(new CheckoutPage(page));
+  },
+  overviewPage: async ({ page }, use) => {
+    await use(new CheckoutOverviewPage(page));
+  },
+  productDetailsPage: async ({ page }, use) => {
+    await use(new ProductDetailsPage(page));
   },
   // eslint-disable-next-line no-empty-pattern
   seedFaker: [async ({}, use, testInfo) => {
