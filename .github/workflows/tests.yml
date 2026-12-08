@@ -61,7 +61,8 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: npm ci
-      - run: npx playwright test --shard=${{ matrix.shard }}/4 --reporter=blob
+      # blob — для об'єднаного HTML-звіту, allure-playwright — сирі результати для Allure
+      - run: npx playwright test --shard=${{ matrix.shard }}/4 --reporter=blob,allure-playwright
         working-directory: qa-automation-lab9
         env:
           HOME: /root
@@ -72,6 +73,12 @@ jobs:
         with:
           name: blob-${{ matrix.shard }}
           path: qa-automation-lab9/blob-report/
+          retention-days: 7
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: allure-results-${{ matrix.shard }}
+          path: qa-automation-lab9/allure-results/
           retention-days: 7
 
   # Об'єднання чотирьох blob-звітів в один HTML-звіт, навіть якщо тести впали
@@ -96,3 +103,74 @@ jobs:
           name: full-report
           path: playwright-report/
           retention-days: 14
+
+  # Варіант 3: звіт Allure з історією між прогонами.
+  # Каталог history попереднього прогону тієї самої гілки відновлюється з артефакту
+  # allure-history, а після генерації новий history зберігається як артефакт знову.
+  allure:
+    needs: regression
+    # навіть якщо тести впали, але не тоді, коли повний набір узагалі не запускався:
+    # інакше в історію потрапив би порожній прогін
+    if: always() && (needs.regression.result == 'success' || needs.regression.result == 'failure')
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      actions: read   # потрібен, щоб знайти й завантажити артефакт попереднього прогону
+    env:
+      BRANCH: ${{ github.head_ref || github.ref_name }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 20, cache: npm }
+      - run: npm ci
+
+      - name: Зібрати результати чотирьох шардів
+        uses: actions/download-artifact@v4
+        with:
+          pattern: allure-results-*
+          path: allure-results
+          merge-multiple: true
+
+      - name: Відновити history з попереднього прогону цієї гілки
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          id=$(gh api "repos/${{ github.repository }}/actions/artifacts?name=allure-history&per_page=100" \
+            --jq "[.artifacts[] | select(.expired == false and .workflow_run.head_branch == \"$BRANCH\")] | sort_by(.created_at) | last | .id // empty")
+          if [ -n "$id" ]; then
+            gh api "repos/${{ github.repository }}/actions/artifacts/$id/zip" > history.zip
+            mkdir -p allure-results/history
+            unzip -o -q history.zip -d allure-results/history
+            echo "Історію відновлено з артефакту $id: $(ls allure-results/history | tr '\n' ' ')"
+          else
+            echo "Попередньої історії для гілки $BRANCH немає — це перший прогін"
+          fi
+
+      - name: Описати виконавця (номер і посилання на прогін у графіку Trend)
+        run: |
+          cat > allure-results/executor.json <<JSON
+          {
+            "name": "GitHub Actions",
+            "type": "github",
+            "buildName": "${{ github.workflow }} #${{ github.run_number }} ($BRANCH)",
+            "buildOrder": ${{ github.run_number }},
+            "buildUrl": "${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}",
+            "reportName": "Lab 9 — Allure"
+          }
+          JSON
+
+      - run: npx allure generate allure-results --clean -o allure-report
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: allure-report
+          path: allure-report/
+          retention-days: 14
+
+      # Історія живе довше за звіти: без неї наступний прогін почне тренд з нуля
+      - uses: actions/upload-artifact@v4
+        with:
+          name: allure-history
+          path: allure-report/history/
+          retention-days: 90
