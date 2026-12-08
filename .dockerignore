@@ -1,0 +1,11 @@
+**/node_modules
+**/playwright-report
+**/test-results
+**/allure-results
+**/allure-report
+**/.auth
+.git
+.github
+coverage
+.DS_Store
+**/.DS_Store

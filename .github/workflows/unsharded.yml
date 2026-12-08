@@ -1,0 +1,28 @@
+# Допоміжний процес для вимірювання часу: той самий повний набір
+# у тому самому контейнері, але одним завданням без шардування
+name: Full suite without sharding
+
+on:
+  workflow_dispatch:
+  push:
+    branches: ['timing/**']
+
+jobs:
+  regression-single:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    container: mcr.microsoft.com/playwright:v1.65.1-noble
+    steps:
+      - uses: actions/checkout@v4
+      - run: npm ci
+      - run: npx playwright test --reporter=list,html
+        working-directory: qa-automation-lab9
+        env:
+          HOME: /root
+          PLAYWRIGHT_HTML_OUTPUT_DIR: playwright-report
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: unsharded-report
+          path: qa-automation-lab9/playwright-report/
+          retention-days: 7

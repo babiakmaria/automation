@@ -12,6 +12,10 @@ export default tseslint.config(
     },
   },
   {
-    ignores: ['node_modules/', 'coverage/', 'dist/'],
+    ignores: [
+      'node_modules/', 'coverage/', 'dist/',
+      '**/playwright-report/', '**/test-results/', '**/blob-report/',
+      '**/allure-results/', '**/allure-report/', 'all-blob-reports/',
+    ],
   },
 );

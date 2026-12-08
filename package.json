@@ -8,8 +8,12 @@
     "test:watch": "vitest",
     "coverage": "vitest run --coverage",
     "lint": "eslint .",
-    "format": "prettier --write ."
-
+    "format": "prettier --write .",
+    "e2e": "cd qa-automation-lab9 && playwright test",
+    "e2e:smoke": "cd qa-automation-lab9 && playwright test --grep @smoke",
+    "e2e:regression": "cd qa-automation-lab9 && playwright test --grep-invert @smoke",
+    "allure:generate": "cd qa-automation-lab9 && allure generate allure-results --clean -o allure-report",
+    "allure:open": "cd qa-automation-lab9 && allure open allure-report"
   },
   "keywords": [],
   "author": "",
@@ -17,9 +21,14 @@
   "type": "module",
   "devDependencies": {
     "@eslint/js": "^10.0.1",
-    "@types/node": "^26.6.5",
+    "@faker-js/faker": "^10.6.0",
+    "@playwright/test": "1.65.1",
+    "@types/node": "^26.6.6",
     "@vitest/coverage-v8": "^5.0.3",
+    "allure-commandline": "^2.46.2",
+    "allure-playwright": "^3.16.0",
     "eslint": "^10.12.0",
+    "msw": "^2.15.0",
     "prettier": "^3.9.10",
     "typescript": "~6.0",
     "typescript-eslint": "^8.71.1",
