@@ -1,0 +1,98 @@
+name: Tests
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+# Новий коміт у той самий запит на злиття скасовує застарілий прогін
+concurrency:
+  group: tests-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  # Рівень 1: статичні перевірки без браузера, кілька десятків секунд
+  quick:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+      - run: npm ci
+      - run: npm run lint
+      - run: npx tsc --noEmit
+      - run: npx tsc --noEmit -p qa-automation-lab9
+
+  # Рівень 2: димовий набір у контейнері, лише якщо пройшли швидкі перевірки
+  smoke:
+    needs: quick
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    container: mcr.microsoft.com/playwright:v1.65.1-noble
+    steps:
+      - uses: actions/checkout@v4
+      - run: npm ci
+      - run: npx playwright test --grep @smoke
+        working-directory: qa-automation-lab9
+        env:
+          HOME: /root
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: smoke-report
+          path: |
+            qa-automation-lab9/playwright-report/
+            qa-automation-lab9/test-results/
+          retention-days: 7
+
+  # Рівень 3: повний набір, розбитий на чотири шарди
+  regression:
+    needs: smoke
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    container: mcr.microsoft.com/playwright:v1.65.1-noble
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4]
+    steps:
+      - uses: actions/checkout@v4
+      - run: npm ci
+      - run: npx playwright test --shard=${{ matrix.shard }}/4 --reporter=blob
+        working-directory: qa-automation-lab9
+        env:
+          HOME: /root
+          # репортер, заданий з командного рядка, інакше пише в корінь пакета
+          PLAYWRIGHT_BLOB_OUTPUT_DIR: blob-report
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: blob-${{ matrix.shard }}
+          path: qa-automation-lab9/blob-report/
+          retention-days: 7
+
+  # Об'єднання чотирьох blob-звітів в один HTML-звіт, навіть якщо тести впали
+  report:
+    needs: regression
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 20, cache: npm }
+      - run: npm ci
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: blob-*
+          path: all-blob-reports
+          merge-multiple: true
+      - run: npx playwright merge-reports --reporter=html ./all-blob-reports
+      - uses: actions/upload-artifact@v4
+        with:
+          name: full-report
+          path: playwright-report/
+          retention-days: 14
